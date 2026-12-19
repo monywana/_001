@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>매물 포스터 만들기</title>
+<meta name="claude:search" content="세로형 부동산 매물 포스터를 만드는 도구입니다. 건물명으로 공개 정보를 검색하거나 건축물대장 캡처를 올리면 주소·사용승인일·층수·주차대수·용도를 채우고, 가격·면적·방향·관리비처럼 호실마다 다른 값만 직접 입력하면 남색 헤더와 주황색 가격이 들어간 포스터 한 장이 완성됩니다. PNG·PDF 저장과 이미지 복사를 지원합니다. 매물 광고 포스터, 매물 전단, 부동산 홍보 이미지라고도 부릅니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef0f3,#12161c);--panel:light-dark(#fff,#1b2129);--ink:light-dark(#1b1f24,#e7ebf0);--sub:light-dark(#5b6470,#9aa4b1);--line:light-dark(#e1e5ea,#2c343e);--n:#1b365d;--ns:light-dark(#e8eef6,#1d2a3b);--acc:#c8603a;--warn:light-dark(#b42318,#ff8a80);--ok:light-dark(#067647,#6fd3a5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:9px 14px;min-height:44px}
+button.pri{background:var(--n);color:#fff;border-color:var(--n)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #6c9bd6;outline-offset:1px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);min-height:44px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.bar{background:var(--n);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bar h1{font-size:20px;margin:0;line-height:1.1}
+.bar p{margin:0;font-size:13px;opacity:.85}
+.bar .sp{flex:1}
+.bar button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,540px);gap:20px;padding:20px;max-width:1240px;margin:0 auto;align-items:start}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}.stage{order:-1;position:static!important}}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.pn h2{font-size:16px;margin:0 0 2px;color:var(--n)}
+:root[data-theme=dark] .pn h2{color:#9cc0ef}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pn h2{color:#9cc0ef}}
+.pn>.hint:first-of-type{margin-top:0}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1 1 130px}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;margin-left:4px;background:var(--ns);color:var(--ok);white-space:nowrap}
+.tag.m{background:transparent;color:var(--sub);border:1px solid var(--line)}
+.hint{font-size:12.5px;color:var(--sub);margin-top:5px;line-height:1.55}
+.drop{border:1.5px dashed var(--line);border-radius:12px;padding:12px;text-align:center;color:var(--sub);font-size:13.5px}
+.drop.on{border-color:var(--n);background:var(--ns)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.thumbs img{height:60px;border-radius:6px;border:1px solid var(--line)}
+.status{font-size:13px;margin-top:8px;min-height:1.2em}
+.status.err{color:var(--warn)}.status.ok{color:var(--ok)}
+.src{font-size:12.5px;margin-top:6px;line-height:1.7}.src a{color:var(--sub)}
+.or{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:12.5px;margin:14px 0 4px}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.me{border-left:4px solid var(--acc)}
+
+.stage{position:sticky;top:16px}
+.fit{width:100%;max-width:540px;margin:0 auto;aspect-ratio:3/4;position:relative;overflow:hidden;border-radius:6px;box-shadow:0 3px 18px rgba(0,0,0,.14)}
+.acts{max-width:540px;margin:12px auto 0;display:flex;gap:8px;flex-wrap:wrap}.acts button{flex:1 1 120px}
+.chk{max-width:540px;margin:12px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:13.5px}
+.chk h3{font-size:14px;margin:0 0 6px}.chk ul{margin:0;padding:0;list-style:none}.chk li{margin:4px 0}
+.bad{color:var(--warn)}.good{color:var(--ok)}.info{color:var(--sub)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}
+.ov img{max-width:min(540px,92vw);max-height:78vh;border-radius:8px}
+.ov p{color:#fff;margin:0;font-size:14px;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b1f24;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:9}
+
+/* 포스터: 864 × 1152 고정 크기, 미리보기에서만 축소 */
+#P{position:absolute;left:0;top:0;width:864px;height:1152px;transform-origin:0 0;font-family:Pretendard,system-ui,sans-serif;color:#1a1a1a;
+  background:#ebe7e0 radial-gradient(ellipse at 20% 10%,#f3f0ea 0,transparent 55%) , radial-gradient(ellipse at 85% 95%,#e2ddd4 0,transparent 60%);background-color:#ebe7e0;overflow:hidden}
+#P .card{position:absolute;left:30px;top:72px;width:804px;height:884px;background:#f8f6f2;border-radius:22px;box-shadow:0 6px 22px rgba(60,50,40,.12);overflow:hidden}
+#P .plan{position:absolute;left:458px;top:178px;width:330px;height:450px;display:flex;align-items:center;justify-content:center}
+#P .plan svg,#P .plan img{max-width:100%;max-height:100%}
+#P .hd{position:absolute;left:26px;top:26px;right:26px;height:140px;overflow:hidden;background:#1b365d;border-radius:14px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;color:#fff;gap:36px}
+#P .brand{display:flex;align-items:center;gap:16px;font-size:34px;font-weight:700;white-space:nowrap}
+#P .brand img{height:70px;max-width:330px;object-fit:contain}
+#P .tel{display:flex;align-items:center;gap:12px;font-size:38px;font-weight:700;white-space:nowrap}
+#P .ttl{position:absolute;left:30px;right:30px;top:198px;text-align:center;font-size:58px;font-weight:800;letter-spacing:-1px;white-space:nowrap;line-height:1.15}
+#P .prc{position:absolute;left:30px;right:30px;top:288px;text-align:center;font-size:66px;font-weight:800;color:#c8603a;letter-spacing:-1px;white-space:nowrap;line-height:1.15}
+#P .spec{position:absolute;left:30px;right:30px;top:420px;display:flex;flex-direction:column;align-items:center;gap:14px;color:#1f3554;font-size:34px;font-weight:700;letter-spacing:-.5px}
+#P .spec .ln{display:flex;gap:34px;white-space:nowrap;align-items:center}
+#P .spec .it{display:flex;align-items:center;gap:12px}
+#P .spec svg{width:40px;height:40px;flex:none}
+#P .grid{position:absolute;left:36px;right:16px;top:622px;display:grid;grid-template-columns:300px 232px 1fr;grid-template-rows:86px 80px 58px;row-gap:12px;column-gap:10px}
+#P .g{display:flex;gap:12px;align-items:flex-start;font-size:22px;font-weight:500;line-height:1.3;color:#222;letter-spacing:-.5px;white-space:nowrap}
+#P .g svg{width:42px;height:42px;flex:none;margin-top:2px}
+#P .g small{font-size:15px;display:block;color:#333;line-height:1.3;letter-spacing:-.3px;white-space:normal}
+#P .g .in small{display:inline}
+#P .g.c{align-items:center}
+#P .g.w{grid-column:span 2}
+#P .ft{position:absolute;left:30px;top:978px;width:804px;height:136px;border-radius:18px;background:rgba(255,255,255,.38);border:1.5px solid rgba(255,255,255,.75);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1.55;color:#222}
+#P .ft .t{display:flex;align-items:center;gap:6px}
+#P .spk{position:absolute;right:52px;top:1010px}
+#P .miss{color:#d33!important}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div><h1>매물 포스터 만들기</h1><p>건물 정보는 자동으로, 호실 정보만 직접</p></div>
+  <span class="sp"></span>
+  <button id="btnClear">새 매물</button>
+  <button id="btnExample">예시로 되돌리기</button>
+</div>
+
+<main>
+<div class="editor">
+
+  <section class="pn" id="aiBox" hidden>
+    <h2>1 · 건물 정보 자동으로 채우기</h2>
+    <div class="hint">건물명으로 공개 정보를 찾거나, 건축물대장을 올리면 아래 회색 칸들을 채웁니다.</div>
+    <div class="row" style="margin-top:8px">
+      <div style="flex:3 1 200px"><label for="q">건물명 (주소를 같이 쓰면 더 정확해요)</label><input id="q" placeholder="루시아 도산208 / 논현동 60"></div>
+      <button class="pri" id="btnSearch" style="flex:0 0 auto">검색해서 채우기</button>
+    </div>
+    <div class="or">또는 건축물대장으로 (가장 정확)</div>
+    <div class="drop" id="drop">
+      건축물대장 캡처·사진을 끌어다 놓거나 붙여넣기 (Ctrl+V)<br>
+      <button id="pick" style="margin-top:8px">이미지 선택</button>
+      <input type="file" id="files" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <label for="raw">또는 대장 내용을 복사해 붙여넣기</label>
+    <textarea id="raw" rows="2" placeholder="표제부·전유부 내용"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="pri" id="btnRead">대장 읽어서 채우기</button>
+      <button id="btnStop" hidden style="flex:0 0 auto">중지</button>
+    </div>
+    <div class="status" id="aiStatus"></div>
+    <div class="src" id="srcs"></div>
+  </section>
+
+  <section class="pn">
+    <h2>건물 공통 정보 <span class="tag m">자동으로 채워짐 · 고칠 수 있음</span></h2>
+    <div class="row">
+      <div style="flex:2 1 200px"><label for="f_bname">건물명 <span class="tag m" id="t_bname">직접 입력</span></label><input id="f_bname" placeholder="루시아 도산208"></div>
+      <div><label for="f_use">용도 <span class="tag m" id="t_use">직접 입력</span></label><input id="f_use" list="uses" placeholder="업무시설(오피스텔)"></div>
+      <datalist id="uses"><option>업무시설(오피스텔)</option><option>공동주택(아파트)</option><option>공동주택(다세대주택)</option><option>공동주택(연립주택)</option><option>단독주택</option><option>다가구주택</option><option>근린생활시설</option></datalist>
+    </div>
+    <div class="row">
+      <div><label for="f_addr1">시 · 구 <span class="tag m" id="t_addr1">직접 입력</span></label><input id="f_addr1" placeholder="서울 강남구"></div>
+      <div><label for="f_addr2">동 · 지번 <span class="tag m" id="t_addr2">직접 입력</span></label><input id="f_addr2" placeholder="논현동 60"></div>
+      <div><label for="f_road">도로명 (작게) <span class="tag m" id="t_road">직접 입력</span></label><input id="f_road" placeholder="도산대로 208"></div>
+    </div>
+    <div class="row">
+      <div><label for="f_apr">사용승인일 <span class="tag m" id="t_apr">직접 입력</span></label><input id="f_apr" type="date"></div>
+      <div><label for="f_ug">지하 층수 <span class="tag m" id="t_ug">직접 입력</span></label><input id="f_ug" inputmode="numeric" placeholder="6"></div>
+      <div><label for="f_gr">지상 층수 <span class="tag m" id="t_gr">직접 입력</span></label><input id="f_gr" inputmode="numeric" placeholder="20"></div>
+    </div>
+    <div class="row">
+      <div><label for="f_park">총 주차대수 <span class="tag m" id="t_park">직접 입력</span></label><input id="f_park" inputmode="numeric" placeholder="105"></div>
+      <div style="flex:2 1 200px"><label for="f_parkNote">주차 상세 (작게) <span class="tag m" id="t_parkNote">직접 입력</span></label><input id="f_parkNote" placeholder="자주식 42, 기계식 63"></div>
+    </div>
+  </section>
+
+  <section class="pn me">
+    <h2>이 호실 정보 <span class="tag m">직접 입력</span></h2>
+    <div class="hint">대장 전유부를 올렸다면 면적·층은 자동으로 들어옵니다. 나머지는 의뢰받은 내용으로 채워 주세요.</div>
+    <div class="row">
+      <div><label for="f_deal">거래형태</label><select id="f_deal"><option>매매</option><option>전세</option><option>월세</option></select></div>
+      <div id="w_price"><label for="f_price" id="l_price">매매가 (만원)</label><input id="f_price" inputmode="numeric" placeholder="195000 = 19억 5천"></div>
+      <div id="w_rent" hidden><label for="f_rent">월세 (만원)</label><input id="f_rent" inputmode="numeric" placeholder="300"></div>
+    </div>
+    <div class="row">
+      <div><label for="f_area">전용면적 (㎡) <span class="tag m" id="t_area">직접 입력</span></label><input id="f_area" inputmode="decimal" placeholder="55.24"></div>
+      <div><label for="f_dir">방향</label><select id="f_dir"><option value="">선택</option><option>남향</option><option>남동향</option><option>남서향</option><option>동향</option><option>서향</option><option>북향</option><option>북동향</option><option>북서향</option></select></div>
+      <div><label for="f_dirBase">방향 기준</label><select id="f_dirBase"><option>거실</option><option>안방</option><option>주출입구</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="f_floor">해당층 <span class="tag m" id="t_floor">직접 입력</span></label><input id="f_floor" inputmode="numeric" placeholder="17"></div>
+      <div><label for="f_floorMode">층 표시</label><select id="f_floorMode"><option value="band">저/중/고층</option><option value="exact">정확한 층</option></select></div>
+      <div style="flex:2 1 180px"><label for="f_movein">입주가능일</label><input id="f_movein" list="moveins" placeholder="27년 5월 중순 이후"></div>
+      <datalist id="moveins"><option>즉시</option><option>협의 후 즉시</option></datalist>
+    </div>
+    <div class="row">
+      <div><label for="f_rooms">방 수</label><input id="f_rooms" inputmode="numeric" placeholder="1"></div>
+      <div><label for="f_baths">화장실 수</label><input id="f_baths" inputmode="numeric" placeholder="1"></div>
+      <div><label for="f_feeMode">관리비</label><select id="f_feeMode"><option value="fixed">금액 표시</option><option value="none">관리비 없음</option><option value="unknown">확인 불가</option></select></div>
+      <div id="w_fee"><label for="f_fee">월 관리비 (만원)</label><input id="f_fee" inputmode="decimal" placeholder="25"></div>
+    </div>
+    <label for="f_feeNote">관리비 부연설명 (작게)</label>
+    <input id="f_feeNote" list="feeNotes" placeholder="세부내역 미고지, 사용량에 따라 상이">
+    <datalist id="feeNotes"><option>세부내역 미고지, 사용량에 따라 상이</option><option>신축이라서 확인 불가</option><option>매도인 미고지로 확인 불가</option><option>사용량에 따라 실비 부과</option></datalist>
+    <label for="f_title">제목 <span class="tag m">비워 두면 “건물명 + 층 + 거래형태”</span></label>
+    <input id="f_title" placeholder="">
+  </section>
+
+  <section class="pn">
+    <h2>꾸미기 · 사무소</h2>
+    <label>오른쪽 배경 평면도</label>
+    <div class="row" style="align-items:center">
+      <button id="planPick" style="flex:0 0 auto">평면도 이미지 올리기</button>
+      <button id="planDef" style="flex:0 0 auto">기본 그림</button>
+      <button id="planNone" style="flex:0 0 auto">없음</button>
+      <input type="file" id="planFile" accept="image/*" hidden>
+      <div style="flex:1 1 140px"><label for="f_planOp" style="margin-top:0">진하기</label><input id="f_planOp" type="range" min="5" max="60" value="22" style="padding:0"></div>
+    </div>
+    <div class="row">
+      <div><label for="o_name">중개사무소 명칭</label><input id="o_name"></div>
+      <div><label for="o_tel">대표 연락처</label><input id="o_tel"></div>
+    </div>
+    <div class="row">
+      <div><label for="o_addr">사무소 소재지</label><input id="o_addr"></div>
+      <div><label for="o_reg">등록번호</label><input id="o_reg"></div>
+      <div><label for="o_rep">대표자</label><input id="o_rep"></div>
+    </div>
+    <label>헤더 로고 (선택 · 올리면 아이콘과 이름 대신 들어감)</label>
+    <div class="row" style="align-items:center">
+      <button id="logoPick" style="flex:0 0 auto">로고 올리기</button>
+      <button id="logoNone" style="flex:0 0 auto">기본으로</button>
+      <input type="file" id="logoFile" accept="image/*" hidden>
+    </div>
+    <div class="hint">사무소 정보와 로고는 이 브라우저에 저장되어 다음에도 그대로 쓰입니다.</div>
+  </section>
+</div>
+
+<div class="stage">
+  <div class="fit" id="fit">
+    <div id="P">
+      <div class="card">
+        <div class="plan" id="pPlan"></div>
+        <div class="hd">
+          <div class="brand" id="pBrand"></div>
+          <div class="tel"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h3l2 5-2.2 1.3a11 11 0 0 0 6.9 6.9L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/><path d="M15 3.5a6 6 0 0 1 5.5 5.5M15 7a2.5 2.5 0 0 1 2 2"/></svg><span id="pTel"></span></div>
+        </div>
+        <div class="ttl" id="pTitle"></div>
+        <div class="prc" id="pPrice"></div>
+        <div class="spec">
+          <div class="ln"><span class="it" id="pArea"></span><span class="it" id="pDir"></span></div>
+          <div class="ln"><span class="it" id="pFloor"></span></div>
+        </div>
+        <div class="grid" id="pGrid"></div>
+      </div>
+      <div class="ft" id="pFoot"></div>
+      <svg class="spk" width="64" height="80" viewBox="0 0 64 80" fill="#fff"><path d="M24 14c2 14 6 18 20 20-14 2-18 6-20 20-2-14-6-18-20-20 14-2 18-6 20-20z" opacity=".95"/><path d="M50 2c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9zM48 54c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9z" opacity=".9"/></svg>
+    </div>
+  </div>
+  <div class="acts">
+    <button class="pri" id="btnPng">PNG 저장</button>
+    <button class="pri" id="btnPdf">PDF 저장</button>
+    <button id="btnImg">이미지 복사</button>
+  </div>
+  <div class="chk" id="chk"></div>
+</div>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const LS={get(k,d=''){try{const v=localStorage.getItem(k);return v===null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=t=>{const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2400)};
+const val=id=>$('#'+id).value.trim();
+const set=(id,v)=>{$('#'+id).value=v};
+
+/* 아이콘 (선 그림) */
+const S=(p,c='#2a2a2a')=>`<svg viewBox="0 0 48 48" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const NV='#1f3554';
+const IC={
+ plan:S('<rect x="6" y="6" width="36" height="36"/><path d="M6 22h14v-6M20 6v6M28 6v16h14M28 30v12M6 32h8M20 32v10M28 30h6"/>',NV),
+ compass:S('<circle cx="24" cy="24" r="17"/><path d="M31 17l-4 10-10 4 4-10z"/><circle cx="24" cy="24" r="1.5"/>',NV),
+ bkey:S('<rect x="6" y="6" width="22" height="36"/><path d="M11 12h3M19 12h3M11 18h3M19 18h3M11 24h3M19 24h3M11 30h3M19 30h3M14 42v-6h6v6"/><circle cx="37" cy="17" r="5"/><path d="M37 22v18M37 30h4M37 36h3"/>',NV),
+ pin:S('<path d="M24 43s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z"/><circle cx="24" cy="20" r="5"/>'),
+ cal:S('<rect x="6" y="9" width="36" height="32" rx="4"/><path d="M6 17h36M15 5v8M33 5v8"/><path d="M14 24h2M22 24h2M30 24h2M14 31h2M22 31h2M30 31h2" stroke-width="2.6"/>'),
+ car:S('<path d="M8 30v-6l4-9h24l4 9v6"/><rect x="5" y="24" width="38" height="11" rx="3"/><path d="M9 35v4h6v-4M33 35v4h6v-4"/><circle cx="12" cy="29.5" r="2"/><circle cx="36" cy="29.5" r="2"/><path d="M20 30h8"/>'),
+ bld:S('<rect x="9" y="6" width="30" height="36"/><path d="M14 12h4M22 12h4M30 12h4M14 18h4M22 18h4M30 18h4M14 24h4M22 24h4M30 24h4M14 30h4M30 30h4M21 42v-8h6v8M5 42h38"/>'),
+ elev:S('<rect x="9" y="10" width="30" height="34" rx="2"/><path d="M24 10v34M19 4l2-2 2 2M25 2l2 2 2-2"/><circle cx="16.5" cy="20" r="2.4"/><path d="M14 36v-8a2.5 2.5 0 0 1 5 0v8"/><circle cx="31.5" cy="20" r="2.4"/><path d="M29 36v-8a2.5 2.5 0 0 1 5 0v8"/>'),
+ bill:S('<path d="M10 4h28v40l-4-3-4 3-4-3-4 3-4-3-4 3-4-3z"/><path d="M16 13h16M16 20h16M16 27h10"/>'),
+ bed:S('<path d="M4 38V14M44 38V26M4 26h40M4 32h40"/><rect x="8" y="18" width="10" height="8" rx="2"/><path d="M20 26v-4a3 3 0 0 1 3-3h16a5 5 0 0 1 5 5v2"/>'),
+ bath:S('<path d="M5 24h38v4a10 10 0 0 1-10 10H15A10 10 0 0 1 5 28z"/><path d="M11 24V10a4 4 0 0 1 8 0"/><path d="M15 38l-2 5M33 38l2 5M17 14h4"/>'),
+};
+const LOGO_ICON=`<svg width="74" height="66" viewBox="0 0 74 66" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 62h66"/><path d="M10 62V34l12-8v36"/><path d="M22 62V14l16-10v58"/><path d="M38 62V22l14 6v34"/><path d="M52 62V38l12 4v20"/><path d="M27 20h6M27 28h6M27 36h6M27 44h6M43 32h5M43 40h5M43 48h5M14 40h4M14 48h4"/></svg>`;
+const PLAN_SVG=`<svg viewBox="0 0 340 520" preserveAspectRatio="none" style="width:100%;height:100%" fill="none" stroke="#8a8a8a" stroke-width="5"><rect x="10" y="10" width="320" height="500"/><path d="M10 170h150v-40M160 10v70M200 10v240h130M200 250v80M10 300h70M120 300h80v210M200 400h50M290 400h40M250 330v70" stroke-width="4"/><rect x="230" y="40" width="80" height="40" rx="8" stroke-width="3"/><circle cx="270" cy="130" r="14" stroke-width="3"/><rect x="250" y="180" width="40" height="40" rx="6" stroke-width="3"/><path d="M80 300a40 40 0 0 1 40 0M250 330a40 40 0 0 0 40 40" stroke-width="2.5"/></svg>`;
+
+/* 사무소 */
+const DEF={o_name:'웰스부동산중개법인',o_rep:'김혜경',o_tel:'010-4485-3999',o_addr:'서울 강남 테헤란로14길',o_reg:'11680-2026-00214'};
+const OF=Object.keys(DEF);
+OF.forEach(id=>set(id,LS.get(id,DEF[id])));
+$$(OF.map(i=>'#'+i).join(',')).forEach(i=>i.addEventListener('change',()=>LS.set(i.id,i.value.trim())));
+$('#logoPick').onclick=()=>$('#logoFile').click();
+$('#logoFile').onchange=e=>readImg(e.target.files[0],u=>{LS.set('p_logo',u);render()});
+$('#logoNone').onclick=()=>{LS.set('p_logo','');render()};
+$('#planPick').onclick=()=>$('#planFile').click();
+$('#planFile').onchange=e=>readImg(e.target.files[0],u=>{LS.set('p_plan',u);render()});
+$('#planDef').onclick=()=>{LS.set('p_plan','default');render()};
+$('#planNone').onclick=()=>{LS.set('p_plan','none');render()};
+function readImg(f,cb){if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.src=r.result};r.readAsDataURL(f)}
+
+/* 표시 형식 */
+const num=v=>+String(v).replace(/[^\d.]/g,'')||0;
+function man(v){v=Math.round(num(v));if(!v)return'';const e=Math.floor(v/1e4),r=v%1e4;return(e?e+'억':'')+(r?(e?' ':'')+r.toLocaleString()+'만':'')+'원'}
+const MISS=t=>`<span class="miss">${esc(t)}</span>`;
+const V=(v,ph)=>v?esc(v):MISS(ph);
+function band(){const f=num(val('f_floor')),t=num(val('f_gr'));if(!val('f_floor'))return'';
+  if($('#f_floorMode').value==='exact')return /^-/.test(val('f_floor'))?`지하 ${f}층`:`${f}층`;
+  if(!t)return'';return f<=t/3?'저층':f<=t*2/3?'중층':'고층'}
+function autoTitle(){return [val('f_bname'),band(),$('#f_deal').value].filter(Boolean).join(' ')}
+
+/* 렌더 */
+function render(){
+  const deal=$('#f_deal').value;
+  $('#w_rent').hidden=deal!=='월세';
+  $('#l_price').textContent=deal==='매매'?'매매가 (만원)':deal==='전세'?'전세 보증금 (만원)':'보증금 (만원)';
+  const fm=$('#f_feeMode').value;$('#w_fee').hidden=fm!=='fixed';
+  $('#f_title').placeholder=autoTitle()||'루시아 도산208 고층 매매';
+
+  const logo=LS.get('p_logo','');
+  $('#pBrand').innerHTML=logo?`<img src="${esc(logo)}" alt="">`:`${LOGO_ICON}<span>${V(val('o_name'),'사무소 명칭')}</span>`;
+  $('#pTel').innerHTML=V(val('o_tel'),'연락처');
+  const pl=LS.get('p_plan','default'),op=$('#f_planOp').value/100;
+  $('#pPlan').innerHTML=pl==='none'?'':pl==='default'?PLAN_SVG:`<img src="${esc(pl)}" alt="">`;
+  $('#pPlan').style.opacity=op;
+
+  $('#pTitle').innerHTML=V(val('f_title')||autoTitle(),'제목 (건물명 입력 필요)');
+  const p=man(val('f_price')),r=man(val('f_rent'));
+  $('#pPrice').innerHTML=deal==='월세'?`월세 ${V(p,'보증금')} / ${V(r,'월세')}`:`${deal} ${V(p,'가격 입력')}`;
+
+  const ar=val('f_area'),dir=$('#f_dir').value;
+  $('#pArea').innerHTML=`${IC.plan}<span>전용 ${ar?esc(ar)+'㎡':MISS('면적')}</span>`;
+  $('#pDir').innerHTML=`${IC.compass}<span>${dir?`${esc(dir)}(${esc($('#f_dirBase').value)}기준)`:MISS('방향')}</span>`;
+  const b=band(),mv=val('f_movein');
+  $('#pFloor').innerHTML=`${IC.bkey}<span>${V(b,'층')} / 입주 ${V(mv,'입주일')}</span>`;
+
+  const apr=val('f_apr').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const ug=val('f_ug'),gr=val('f_gr'),pk=val('f_park'),pn=val('f_parkNote'),road=val('f_road');
+  const fee=val('f_fee'),note=val('f_feeNote');
+  const feeTxt=fm==='none'?'관리비 없음':fm==='unknown'?'관리비 확인 불가':`관리비 ${fee?esc(fee)+'만원':MISS('입력')}`;
+  const floors=(ug&&+ug?`지하 ${esc(ug)}층~`:'')+(gr?`지상 ${esc(gr)}층`:MISS('층수'));
+  const rm=val('f_rooms'),bt=val('f_baths');
+  const cells=[
+    ['pin',`${V(val('f_addr1'),'시·구')}<br><span class="in">${V(val('f_addr2'),'동·지번')}${road?` <small>(${esc(road)})</small>`:''}</span>`],
+    ['cal',`사용승인<br>${apr?`${apr[1]}년 ${+apr[2]}월 ${+apr[3]}일`:MISS('사용승인일')}`],
+    ['car',`총 주차 ${pk?esc(pk)+'대':MISS('입력')}${pn?`<small>(${esc(pn)})</small>`:''}`],
+    ['bld',floors,'c'],
+    ['elev',`${V(b,'층')} / 총 ${gr?esc(gr)+'층':MISS('?')}`,'c'],
+    ['bill',`${feeTxt}${note?`<small>(${esc(note)})</small>`:''}`],
+    ['bld',V(val('f_use'),'용도'),'c'],
+  ];
+  $('#pGrid').innerHTML=cells.map(([i,h,c])=>`<div class="g ${c||''}">${IC[i]}<div>${h}</div></div>`).join('')
+    +`<div class="g c w">${IC.bed}<div>방 ${rm?esc(rm)+'개':MISS('?')}</div><span style="width:6px"></span>${IC.bath}<div>화장실 ${bt?esc(bt)+'개':MISS('?')}</div></div>`;
+  const telSvg=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.8"><path d="M5 3h3l2 5-2.2 1.3a11 11 0 0 0 6.9 6.9L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>`;
+  $('#pFoot').innerHTML=`<div>${V(val('o_name'),'사무소 명칭')}</div><div>${V(val('o_addr'),'사무소 소재지')}</div><div>등록번호: ${V(val('o_reg'),'등록번호')}</div><div class="t">${telSvg}${V(val('o_tel'),'연락처')} &nbsp;|&nbsp; 대표 ${V(val('o_rep'),'대표자')}</div>`;
+
+  fitHead();shrink('#pTitle',58);shrink('#pPrice',66);$$('#P .spec .ln').forEach(l=>{l.style.fontSize='';let s=34;while(l.scrollWidth>800&&s>22){s--;l.style.fontSize=s+'px'}});
+  scale();check();
+}
+function fitHead(){const h=$('#P .hd'),b=$('#pBrand'),t=$('#P .tel');let k=1;b.style.fontSize=t.style.fontSize='';while(h.scrollWidth>h.clientWidth+1&&k>.6){k-=.04;b.style.fontSize=34*k+'px';t.style.fontSize=38*k+'px'}}
+function shrink(sel,max){const e=$(sel);let s=max;e.style.fontSize=s+'px';while(e.scrollWidth>e.clientWidth+1&&s>26){s-=2;e.style.fontSize=s+'px'}}
+function scale(){const w=$('#fit').clientWidth;$('#P').style.transform=`scale(${w/864})`}
+new ResizeObserver(scale).observe($('#fit'));
+
+/* 점검 */
+function check(){
+  const out=[],bad=t=>out.push(['bad','✗ '+t]),good=t=>out.push(['good','✓ '+t]),info=t=>out.push(['info','• '+t]);
+  const need=[['f_bname','건물명'],['f_addr1','시·구'],['f_addr2','동·지번'],['f_apr','사용승인일'],['f_gr','지상 층수'],['f_park','주차대수'],['f_use','용도'],
+    ['f_price','가격'],['f_area','전용면적'],['f_dir','방향'],['f_floor','해당층'],['f_movein','입주가능일'],['f_rooms','방 수'],['f_baths','화장실 수']];
+  if($('#f_deal').value==='월세')need.push(['f_rent','월세']);
+  if($('#f_feeMode').value==='fixed')need.push(['f_fee','관리비']);
+  const miss=need.filter(([id])=>!val(id)).map(([,n])=>n);
+  miss.length?bad('비어 있는 칸: '+miss.join(', ')+' (포스터에 빨간 글씨로 표시)'):good('표시·광고 명시사항이 모두 들어갔습니다');
+  const om=OF.filter(k=>!val(k));om.length?bad('사무소 정보가 비어 있습니다'):good('중개사무소 정보 5개 항목 표시');
+  if($('#f_feeMode').value==='fixed'&&num(val('f_fee'))>=10&&!val('f_feeNote'))bad('관리비가 월 10만원 이상이면 세부내역이나 사유를 부연설명에 적어 주세요');
+  if($('#f_feeMode').value==='unknown'&&!val('f_feeNote'))bad('관리비 확인 불가 사유를 부연설명에 적어 주세요');
+  if(/협의/.test(val('f_movein')))info('입주가능일은 날짜나 “즉시”로 적는 게 좋습니다');
+  info('자동으로 채운 값은 건축물대장 원본과 꼭 대조하세요 · 평면도는 실제 도면만 쓰세요');
+  $('#chk').innerHTML=`<h3>표시·광고 점검</h3><ul>${out.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('')}</ul>`;
+}
+
+/* 자동 / 직접 표시 */
+const TAG={f_bname:'t_bname',f_use:'t_use',f_addr1:'t_addr1',f_addr2:'t_addr2',f_road:'t_road',f_apr:'t_apr',f_ug:'t_ug',f_gr:'t_gr',f_park:'t_park',f_parkNote:'t_parkNote',f_area:'t_area',f_floor:'t_floor'};
+function auto(id,v,how){if(v===null||v===undefined||v==='')return false;set(id,v);const t=$('#'+TAG[id]);if(t){t.textContent=how;t.className='tag'}return true}
+function untag(id){const t=TAG[id]&&$('#'+TAG[id]);if(t&&t.className==='tag'){t.textContent='수정함';t.className='tag m'}}
+function resetTags(){Object.values(TAG).forEach(t=>{$('#'+t).textContent='직접 입력';$('#'+t).className='tag m'})}
+document.addEventListener('input',e=>{if(e.target.closest('.editor')){untag(e.target.id);render()}});
+document.addEventListener('change',e=>{if(e.target.closest('.editor'))render()});
+
+/* Claude로 채우기 */
+let sample=null,lim=null,imgs=[],ctl=null;
+function setSt(t,c=''){const s=$('#aiStatus');s.textContent=t;s.className='status '+c}
+const n=v=>{const x=parseFloat(String(v??'').replace(/[^\d.\-]/g,''));return Number.isFinite(x)?x:null};
+function splitAddr(a){a=String(a||'').replace('서울특별시','서울').replace(/(부산|대구|인천|광주|대전|울산)광역시/,'$1').replace('세종특별자치시','세종').replace(/경기도/,'경기').replace(/\s+/g,' ').trim();
+  const m=a.match(/^(\S+\s+\S+[시군구](?:\s+\S+구)?)\s+(.+)$/);return m?[m[1],m[2]]:['',a]}
+function applyJ(j,how){
+  const got=[];const g=(id,v,nm)=>{if(auto(id,v,how))got.push(nm)};
+  const [a1,a2]=splitAddr(j.jibunAddr);
+  g('f_bname',j.buildingName,'건물명');g('f_addr1',a1,'시·구');g('f_addr2',a2,'동·지번');
+  g('f_road',j.roadName?String(j.roadName).replace(/^.*?([가-힣0-9]+(?:로|길)\s*[\d-]+).*$/,'$1'):'','도로명');
+  const d=String(j.useApprovalDate||'').match(/(\d{4})\D?(\d{1,2})\D?(\d{1,2})/);
+  if(d)g('f_apr',`${d[1]}-${d[2].padStart(2,'0')}-${d[3].padStart(2,'0')}`,'사용승인일');
+  g('f_ug',n(j.undergroundFloors)??'','지하층');g('f_gr',n(j.groundFloors)??'','지상층');
+  g('f_park',n(j.parkingTotal)??'','주차');
+  const ps=n(j.parkingSelf),pm=n(j.parkingMech);
+  if(ps!=null||pm!=null)g('f_parkNote',[ps!=null&&`자주식 ${ps}`,pm!=null&&`기계식 ${pm}`].filter(Boolean).join(', '),'주차 상세');
+  if(j.mainPurpose)g('f_use',String(j.mainPurpose)+(j.detailPurpose&&!String(j.mainPurpose).includes(j.detailPurpose)?`(${j.detailPurpose})`:''),'용도');
+  const ar=n(j.exclusiveArea);if(ar)g('f_area',Math.round(ar*100)/100,'전용면적');
+  const fl=n(j.floor);if(fl!=null)g('f_floor',fl,'해당층');
+  render();return got;
+}
+const FIELDS=`{
+ "buildingName":"건물 이름",
+ "jibunAddr":"지번 주소, 예: 서울특별시 강남구 논현동 60",
+ "roadName":"도로명 주소, 예: 서울특별시 강남구 도산대로 208",
+ "useApprovalDate":"사용승인일 YYYY-MM-DD",
+ "groundFloors":"지상 층수(숫자)",
+ "undergroundFloors":"지하 층수(숫자)",
+ "parkingTotal":"총 주차대수(숫자)",
+ "parkingSelf":"자주식 주차대수(숫자)",
+ "parkingMech":"기계식 주차대수(숫자)",
+ "mainPurpose":"주용도, 예: 업무시설",
+ "detailPurpose":"세부용도, 예: 오피스텔"`;
+
+$('#btnSearch').onclick=async()=>{
+  const q=val('q')||val('f_bname');if(!q)return setSt('건물명을 적어 주세요.','err');
+  run('건물 정보를 찾는 중… (20~60초)',async signal=>{
+    const ws=!!lim?.webSearch;
+    const j=await sample.json(`한국 부동산 건물 "${q}"의 공개 정보를 ${ws?'웹에서 검색해':'알고 있는 범위에서'} 찾아라. 건축물대장·분양 공고·부동산 포털 등 믿을 만한 출처만 쓰고, 확인되지 않은 값은 null로 두며 절대 추측하지 마라.
+JSON 하나로만 답하라:
+${FIELDS},
+ "sources":[{"title":"출처 제목","url":"https://..."}]
+}`,{signal,webSearch:ws,modelTier:'default'});
+    const got=applyJ(j||{},'검색');
+    const src=(Array.isArray(j?.sources)?j.sources:[]).filter(s=>/^https:\/\//.test(s?.url||'')).slice(0,5);
+    $('#srcs').innerHTML=src.length?'출처: '+src.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join(' · '):'';
+    setSt(got.length?`${got.join(', ')} 칸을 채웠습니다. 검색 값은 틀릴 수 있으니 대장과 꼭 대조하세요.`:'찾은 값이 없습니다. 주소를 함께 적거나 건축물대장을 올려 주세요.',got.length?'ok':'err');
+  });
+};
+$('#btnRead').onclick=()=>{
+  const txt=$('#raw').value.trim();
+  if(!imgs.length&&!txt)return setSt('건축물대장 이미지를 올리거나 내용을 붙여넣으세요.','err');
+  run('건축물대장을 읽는 중… (10~60초)',async signal=>{
+    const opt={signal};if(imgs.length)opt.images=imgs;
+    const j=await sample.json(`너는 한국 건축물대장(표제부·총괄표제부·전유부)을 읽는 도우미다. 문서에 없거나 불확실한 값은 null로 두고 추측하지 마라. JSON 하나로만 답하라:
+${FIELDS},
+ "floor":"전유부의 해당 호 층(지하는 음수)",
+ "exclusiveArea":"전유부분 면적 합계(㎡, 숫자)"
+}`+(txt?'\n\n[붙여넣은 내용]\n'+txt.slice(0,20000):'\n\n(첨부 이미지를 읽어라)'),opt);
+    const got=applyJ(j||{},'대장');
+    setSt(got.length?`${got.join(', ')} 칸을 채웠습니다. 원본과 한 번 대조해 주세요.`:'채울 값을 찾지 못했습니다. 표제부·전유부가 보이게 다시 캡처해 주세요.',got.length?'ok':'err');
+  });
+};
+async function run(msg,fn){
+  ctl=new AbortController();$('#btnRead').disabled=$('#btnSearch').disabled=true;$('#btnStop').hidden=false;setSt(msg);
+  try{await fn(ctl.signal)}catch(e){
+    const M={cancelled:'중지했습니다.',not_granted:'Claude 사용이 허용되지 않아 자동 채우기를 쓸 수 없습니다. 직접 입력해 주세요.',rate_limited:'요청이 많습니다. 잠시 후 다시 눌러 주세요.',image_rejected:'이미지를 읽을 수 없습니다. PNG/JPG로 다시 캡처해 주세요.',invalid_json:'결과를 해석하지 못했습니다. 다시 눌러 주세요.',refused:'이 내용은 읽을 수 없습니다.'};
+    setSt(M[e?.code]||'실패했습니다. 다시 시도해 주세요.','err');
+    if(e?.code==='not_granted')$('#aiBox').hidden=true;
+  }finally{$('#btnRead').disabled=$('#btnSearch').disabled=false;$('#btnStop').hidden=true}
+}
+$('#btnStop').onclick=()=>ctl?.abort();
+const drop=$('#drop');
+$('#pick').onclick=()=>$('#files').click();
+$('#files').onchange=e=>addImgs(e.target.files);
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('on')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('on'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('on');addImgs(e.dataTransfer.files)});
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length&&!$('#aiBox').hidden&&!drop.hidden)addImgs(fs)});
+function addImgs(list){
+  imgs=[...imgs,...[...list].filter(f=>/image\/(png|jpeg|webp|gif)/.test(f.type))].slice(0,lim?.images?.maxCount||5);
+  $('#thumbs').innerHTML='';imgs.forEach(f=>{const im=new Image();im.src=URL.createObjectURL(f);$('#thumbs').append(im)});
+  setSt(imgs.length?`이미지 ${imgs.length}장 준비됨`:'');
+}
+
+/* 내보내기 */
+let dl=null;
+const fname=ext=>'매물포스터 '+((val('f_title')||autoTitle()||'포스터').replace(/[^\w가-힣 -]+/g,' ').trim())+'.'+ext;
+async function snap(){if(!window.html2canvas)throw new Error('lib');await document.fonts?.ready;
+  return html2canvas($('#P'),{scale:2,backgroundColor:'#ebe7e0',width:864,height:1152,onclone:d=>{const p=d.getElementById('P');p.style.transform='none';p.closest('.fit').style.cssText='width:864px;height:1152px;max-width:none;overflow:visible;box-shadow:none;border-radius:0'}})}
+const toBlob=cv=>new Promise(r=>cv.toBlob(r,'image/png'));
+function preview(url,msg){const o=document.createElement('div');o.className='ov';o.innerHTML='<img alt="매물 포스터"><p></p><button class="pri">닫기</button>';
+  o.querySelector('img').src=url;o.querySelector('p').textContent=msg||'이미지를 길게 누르거나 마우스 오른쪽 버튼으로 [다른 이름으로 저장] 하세요.';
+  o.querySelector('button').onclick=()=>o.remove();o.onclick=e=>{if(e.target===o)o.remove()};document.body.append(o)}
+async function busy(btn,fn){btn.disabled=true;try{await fn()}catch(e){toast(e?.message==='lib'?'잠시 후 다시 눌러 주세요 (이미지 모듈 불러오는 중)':'만들지 못했습니다')}finally{btn.disabled=false}}
+$('#btnPng').onclick=e=>busy(e.currentTarget,async()=>{const blob=await toBlob(await snap());
+  if(dl){try{await dl.save({filename:fname('png'),data:blob});toast('PNG로 저장했습니다');return}catch(x){if(x?.code==='declined')return}}
+  preview(URL.createObjectURL(blob))});
+$('#btnPdf').onclick=e=>busy(e.currentTarget,async()=>{const cv=await snap();if(!window.jspdf)throw new Error('lib');
+  const pdf=new window.jspdf.jsPDF({unit:'px',format:[864,1152],orientation:'p',hotfixes:['px_scaling']});
+  pdf.addImage(cv.toDataURL('image/jpeg',0.93),'JPEG',0,0,864,1152);const blob=pdf.output('blob');
+  if(dl){try{await dl.save({filename:fname('pdf'),data:blob});toast('PDF로 저장했습니다');return}catch(x){if(x?.code==='declined')return}}
+  preview(URL.createObjectURL(await toBlob(cv)),'이 화면에서는 PDF 저장이 막혀 있어 이미지로 보여드립니다.')});
+$('#btnImg').onclick=e=>busy(e.currentTarget,async()=>{const p=snap().then(toBlob);
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':p})]);toast('포스터를 복사했습니다. 카톡·블로그에 붙여넣으세요')}catch{preview(URL.createObjectURL(await p))}});
+
+/* 예시 · 새 매물 */
+const EX={f_bname:'루시아 도산208',f_use:'업무시설(오피스텔)',f_addr1:'서울 강남구',f_addr2:'논현동 60',f_road:'도산대로 208',f_apr:'2023-07-19',f_ug:'6',f_gr:'20',f_park:'105',f_parkNote:'자주식 42, 기계식 63',
+  f_deal:'매매',f_price:'195000',f_rent:'',f_area:'55.24',f_dir:'북향',f_dirBase:'거실',f_floor:'17',f_floorMode:'band',f_movein:'27년 5월 중순 이후',f_rooms:'1',f_baths:'1',f_feeMode:'fixed',f_fee:'25',f_feeNote:'세부내역 미고지, 사용량에 따라 상이',f_title:''};
+$('#btnExample').onclick=()=>{Object.entries(EX).forEach(([k,v])=>set(k,v));resetTags();render()};
+$('#btnClear').onclick=()=>{$$('.editor [id^=f_]').forEach(i=>{if(i.tagName==='SELECT')i.selectedIndex=0;else if(i.type!=='range')i.value=''});
+  set('f_floorMode','band');set('q','');$('#raw').value='';imgs=[];$('#thumbs').innerHTML='';$('#srcs').innerHTML='';setSt('');resetTags();render()};
+
+if(!LS.get('p_started')){Object.entries(EX).forEach(([k,v])=>set(k,v));LS.set('p_started','1')}
+render();
+document.fonts?.ready.then(render);
+
+(async()=>{
+  if(!window.claude)return;
+  claude.use('sample').then(async s=>{if(!s)return;sample=s;lim=await s.limits().catch(()=>null);if(!lim?.images)drop.hidden=true;$('#aiBox').hidden=false}).catch(()=>{});
+  claude.use('downloads').then(d=>{if(d)dl=d}).catch(()=>{});
+})();
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
